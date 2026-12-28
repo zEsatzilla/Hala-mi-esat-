@@ -412,7 +412,16 @@ $("seek").oninput = () => { if(player.duration) player.currentTime = $("seek").v
 $("seek").onchange = () => $("seek").blur();
 requestAnimationFrame(frame);
 
-if(published){ startSite(published, false); return; }
+if(published){
+  startSite(published, false);
+  // Repodaki sozler.lrc varsa gömülü sözlerin yerine o kullanılır.
+  fetch("sozler.lrc", {cache:"no-cache"}).then(r => r.ok ? r.text() : "").then(text => {
+    if(!parse(text).length) return;
+    D.lyrics = text;
+    if(player.readyState) buildLines();
+  }).catch(() => {});                        // dosyayı çift tıklayıp açınca gömülü sözler kalır
+  return;
+}
 
 /* ---------- stüdyo ---------- */
 show("studio", true);
@@ -583,7 +592,7 @@ $("exportBtn").onclick = async () => {
   const ext = (song.name.match(/\.(mp3|m4a|wav|ogg|aac|flac)$/i) || [".mp3"])[0].toLowerCase();
   const json = JSON.stringify(collect("song" + ext, cover ? "cover.jpg" : "")).replace(/</g, "\\u003c");
   const html = TEMPLATE.replace(/(<script type="application\/json" id="site-data">)null(<\/script>)/, (_, a, b) => a + json + b);
-  const out = await zip([["index.html", new Blob([html])], ["song" + ext, song], [".nojekyll", new Blob([])], ...(cover ? [["cover.jpg", cover]] : [])]);
+  const out = await zip([["index.html", new Blob([html])], ["song" + ext, song], ["sozler.lrc", new Blob([$("fLyrics").value])], [".nojekyll", new Blob([])], ...(cover ? [["cover.jpg", cover]] : [])]);
   const a = document.createElement("a"); a.href = URL.createObjectURL(out); a.download = "muzik-sitesi.zip"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
