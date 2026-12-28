@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Müzik çalar</title>
+<style>
+:root{--accent:#1ed760;--stroke:rgba(255,255,255,.16);--soft:#b3b3b3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:#fff;overflow-x:hidden;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+  background:#0f0f10}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:#fff}
+.wrap{max-width:660px;margin:0 auto;padding:24px 16px 140px}
+.card{background:#1a1a1d;border:1px solid var(--stroke);border-radius:26px;padding:28px 22px;margin-bottom:16px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.center{text-align:center}
+h1{margin:6px 0 10px;font-size:clamp(26px,6vw,38px);line-height:1.15}
+h2{margin:0 0 6px;font-size:19px}
+p{line-height:1.6;color:#ddd}
+.hint{font-size:13px;opacity:.7;margin:4px 0}
+.btn{color:#08130c!important;border:0;border-radius:99px;padding:14px 26px;font-size:17px;font-weight:800;background:var(--accent);box-shadow:0 8px 22px rgba(0,0,0,.35);transition:transform .15s}
+.btn.grey{background:#e8e8e8}
+.mini{border:1px solid var(--stroke);background:rgba(255,255,255,.09);border-radius:12px;padding:10px 14px;font-weight:700;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+label{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--soft);margin:14px 0 5px}
+input[type=text],input[type=file],textarea{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--stroke);border-radius:12px;padding:11px;color:#fff;font:15px/1.5 inherit;font-family:inherit}
+textarea{min-height:130px;resize:vertical}
+#fLyrics{min-height:220px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+audio.edit{width:100%;margin-top:10px}
+
+/* tap to sync */
+.full{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;padding:16px 18px calc(18px + env(safe-area-inset-bottom));
+  background:linear-gradient(#2c3440,#121212 60%)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tapView{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:16px;overflow:hidden}
+.tapPrev{opacity:.4;font-size:16px}.tapNow{font-size:clamp(22px,5vw,32px);font-weight:800}.tapNext{opacity:.5}
+.tapNow span{opacity:.35}.tapNow span.done{opacity:1;color:var(--soft)}.tapNow span.next{opacity:1;border-bottom:3px solid var(--accent)}
+#tapBtn{width:100%;max-width:520px;margin:10px auto 0;padding:34px;font-size:22px;touch-action:manipulation;user-select:none}
+
+/* lyrics screen */
+.lyrScroll{flex:1;overflow-y:auto;scrollbar-width:none;margin:8px 0;
+  -webkit-mask-image:linear-gradient(transparent,#000 14%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 82%,transparent)}
+.lyrScroll::-webkit-scrollbar{display:none}
+.lyrList{max-width:720px;margin:0 auto;padding:34vh 6px 45vh}
+.line{font-size:clamp(24px,5.2vw,38px);font-weight:800;line-height:1.3;padding:11px 0;cursor:pointer;color:rgba(255,255,255,.3);transform-origin:left center;transform:scale(.92);transition:color .3s,transform .3s}
+.line.done{color:rgba(255,255,255,.55)}
+.line.on{color:#fff;transform:scale(1)}
+.line .w{display:inline-block;transform-origin:center bottom;transition:transform .22s cubic-bezier(.3,1.5,.5,1),color .15s,text-shadow .2s}
+.line.on .w{color:rgba(255,255,255,.35)}
+.line.on .w.sung{color:#fff}
+.line.on .w.now{color:#fff;transform:scale(1.08);text-shadow:0 0 16px rgba(255,255,255,.55)}
+.lyrCtl{max-width:720px;width:100%;margin:0 auto}
+.seek{width:100%;accent-color:var(--accent)}
+.times{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.ctl{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:6px}
+.ctl button{background:none;border:0;font-size:22px}
+.ctl .pp{width:58px;height:58px;border-radius:50%;background:#fff;color:#000;font-size:20px;font-weight:900}
+
+/* oynatıcı */
+.cover{width:54px;height:54px;border-radius:8px;background:#333 center/cover;display:flex;align-items:center;justify-content:center;flex:none;font-size:22px}
+.song{display:flex;align-items:center;gap:12px;min-width:0}
+.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song div:last-child{min-width:0}.song small{color:var(--soft)}
+</style>
+</head>
+<body>
+
+<!-- DÜZENLEME EKRANI -->
+<div class="wrap hidden" id="studio">
+  <div class="card">
+    <h1>🎧 Stüdyo</h1>
+    <p class="hint">Şarkını ve sözleri ekle, senkronla, önizle, sonra hazır siteyi indir. Dosyaların hiçbir yere yüklenmez, her şey bu cihazda kalır.</p>
+  </div>
+  <div class="card">
+    <h2>1. Şarkı</h2>
+    <input type="file" id="fSong" accept="audio/*,.mp3,.m4a,.wav,.ogg">
+    <p class="hint" id="songInfo">Henüz şarkı seçilmedi.</p>
+    <label>Şarkı adı</label><input type="text" id="fTitle">
+    <label>Sanatçı</label><input type="text" id="fArtist">
+    <audio class="edit" id="editAudio" controls></audio>
+  </div>
+  <div class="card">
+    <h2>2. Şarkı sözleri</h2>
+    <p class="hint">Her satırın başına zamanını yaz: <b>[00:00 - 00:05] söz</b>. Böyle yazarsan aşağıdaki butonlarla senkronlamana gerek yok. <b>.lrc</b> dosyası da yükleyebilirsin.</p>
+    <input type="file" id="fLrc" accept=".lrc,.txt">
+    <textarea id="fLyrics" placeholder="[00:00 - 00:05] İlk satır&#10;[00:05 - 00:09] İkinci satır"></textarea>
+    <p class="hint" id="lrcInfo"></p>
+    <div class="row">
+      <button class="btn" id="syncLine">Satır satır senkronla</button>
+      <button class="mini" id="syncWord">Kelime kelime senkronla</button>
+    </div>
+    <label>Zaman kaydırma: <span id="offVal">0.0</span> sn</label>
+    <input class="seek" type="range" id="fOffset" min="-3" max="3" step="0.1" value="0">
+    <p class="hint">Sözler sesten geç kalıyorsa sola, erken geliyorsa sağa çek.</p>
+  </div>
+  <div class="card">
+    <h2>3. Kapak resmi (isteğe bağlı)</h2>
+    <input type="file" id="fCover" accept="image/*">
+    <p class="hint" id="coverInfo"></p>
+  </div>
+  <div class="card center">
+    <div class="row" style="justify-content:center">
+      <button class="btn grey" id="previewBtn">👀 Önizle</button>
+      <button class="btn" id="exportBtn">⬇ Siteyi indir (.zip)</button>
+    </div>
+  </div>
+</div>
+
+<!-- DOKUNARAK SENKRON -->
+<div class="full hidden" id="tap">
+  <div class="head"><button class="mini" id="tapCancel">✕ Vazgeç</button><span id="tapCount"></span><button class="mini" id="tapSave">✓ Kaydet</button></div>
+  <div class="tapView"><div class="tapPrev" id="tapPrev"></div><div class="tapNow" id="tapNow"></div><div class="tapNext" id="tapNext"></div></div>
+  <p class="hint center" id="tapHelp"></p>
+  <div class="row" style="justify-content:center">
+    <button class="mini" id="tapPlay">▶ Başlat</button><button class="mini" id="tapUndo">↶ Geri al</button><button class="mini" id="tapSlow">Hız 1x</button>
+  </div>
+  <button class="btn" id="tapBtn">DOKUN</button>
+</div>
+
+<!-- ÇALAR -->
+<div id="site" class="hidden">
+  <div class="full" id="lyr">
+    <div class="head">
+      <div class="song"><div class="cover" id="cover">♪</div><div><b id="lyrTitle"></b><small id="lyrArtist"></small></div></div>
+      <button class="mini hidden" id="backBtn">← Stüdyo</button>
+    </div>
+    <div class="lyrScroll" id="lyrScroll"><div class="lyrList" id="lyrList"></div></div>
+    <div class="lyrCtl">
+      <input class="seek" type="range" id="seek" min="0" max="1000" value="0" aria-label="Şarkıda ilerle">
+      <div class="times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+      <div class="ctl"><button id="rew" aria-label="10 saniye geri">↺10</button><button class="pp" id="pp" aria-label="Çal / duraklat">▶</button><button id="fwd" aria-label="10 saniye ileri">10↻</button></div>
+    </div>
+  </div>
+  <audio id="player" preload="metadata"></audio>
+</div>
+
+<script type="application/json" id="site-data">{"song": "song.mp3", "cover": "", "offset": 0, "title": "NESIBE DISS PRIME", "artist": "Enes ve Efe", "lyrics": "[00:01.22]Ya, [00:01.78]Esat, [00:02.70]salak [00:03.12]mısın? [00:03.86]İkisiyle [00:04.34]de [00:04.46]konuşuyor [00:04.94]musun [00:05.24]hâlâ [00:05.58]gerçekten? [00:06.28]\n[00:06.60]Bro, [00:07.38]onlarla [00:07.84]konuşacağına [00:08.52]kimseyle [00:09.04]konuşma [00:09.50]daha [00:09.82]iyi [00:10.00]sanki. [00:10.70]De, [00:11.18]neyse. [00:11.54]\n[00:11.90]Pis [00:12.20]sapık [00:12.54]insanlardı [00:13.22]çünkü, [00:13.76]bro. [00:13.98]\n[00:15.12]Ya, [00:15.54]Esat, [00:16.22]mal [00:16.48]mısın, [00:16.88]nesin? [00:17.80]Uğraşamam [00:18.42]senle [00:18.78]akşam [00:19.16]akşam. [00:19.50]\n[00:20.10]Wow, [00:20.64]meditatif [00:21.14]kaltam [00:21.62]kampüste [00:22.08]av [00:22.28]yapıyom. [00:22.60]\n[00:22.70]Bulmam [00:23.04]lazım [00:23.36]benim [00:23.62]de [00:23.74]diye [00:23.94]Esat'a [00:24.24]mesaj [00:24.50]atıyom. [00:24.84]\n[00:26.04]Ya, [00:26.24]Esat, [00:26.52]hâlâ [00:26.78]onlarla [00:27.12]mı [00:27.24]konuşuyon? [00:27.70]\n[00:28.04]Bul, [00:28.24]bulabiliyorsan [00:28.96]daha [00:29.24]iyilerini, [00:29.68]bro. [00:29.86]\n[00:30.86]Takılırım [00:31.40]mefelde, [00:31.86]ritim [00:32.18]dinliyom. [00:32.64]\n[00:32.70]Bizi [00:32.92]sevmeyen [00:33.37]kaltaklara [00:33.99]cila [00:34.35]yapıyom. [00:34.81]\n[00:34.93]Hey, [00:35.23]Esat, [00:35.63]Efe'nin [00:35.95]babası [00:36.31]AKP'ye [00:36.83]mi [00:36.93]basıyo? [00:37.25]\n[00:37.95]Annen [00:38.27]ev [00:38.39]diyorken [00:38.81]nere [00:39.03]gitti [00:39.33]sanıyon? [00:39.75]\n[00:40.17]Satmam [00:40.57]arkadaşlarımı [00:41.33]bir [00:41.53]ardıl [00:41.81]gibi. [00:41.97]\n[00:42.17]Alırım [00:42.57]Ray-Ban, [00:42.93]döverim [00:43.31]Denizi [00:43.69]X'teki [00:44.07]videolar [00:44.53]gibi. [00:44.71]\n[00:45.87]Kız [00:46.13]der, [00:46.33]\"Efe [00:46.61]Ege'yi [00:46.93]mi [00:47.05]taklit [00:47.43]ediyosun?\" [00:47.85]\n[00:48.63]Bunu [00:48.87]diyen [00:49.11]popüler [00:49.51]kültürün [00:49.99]tam [00:50.17]bir [00:50.31]kaltak [00:50.71]örneği. [00:51.03]\n[00:52.07]Sorar [00:52.37]kaltak, [00:52.73]\"Nasıl [00:52.93]senin [00:53.13]gibi [00:53.31]olabilirim?\" [00:53.73]\n[00:53.95]Kaltak [00:54.25]bu [00:54.37]soruyu [00:54.59]neden [00:54.87]sordu, [00:55.21]en [00:55.35]ufak [00:55.65]fikrim [00:56.01]yok [00:56.17]ama. [00:56.31]\n[00:56.79]Ulaşamaz [00:57.27]kafama [00:57.61]içse [00:57.85]bile [00:58.17]av. [00:58.27]\n[01:00.05]Bizi [01:00.29]aptal [01:00.55]sanar [01:00.83]kaltaklar, [01:01.33]der [01:01.57]\"İzi, [01:01.87]izi\", [01:02.15]ama [01:02.33]hepiniz [01:02.79]aynı [01:03.05]bir [01:03.21]pigi, [01:03.51]pigi. [01:03.75]\n[01:04.31]Wow, [01:04.97]hâlâ [01:05.31]okulda [01:05.63]takılırlar [01:06.29]cici, [01:06.59]cici. [01:06.83]\n[01:07.07]Şimdi [01:07.35]bizim [01:07.63]peşte [01:07.99]isterler [01:08.49]hep [01:08.71]ilgi, [01:08.97]ilgi. [01:09.21]\n[01:09.97]Derler [01:10.33]bana, [01:10.67]\"Yinlemeyeceğim.\" [01:11.35]\n[01:11.51]Garibine [01:12.03]gider [01:12.31]kaltakların [01:12.95]sanki [01:13.27]bir [01:13.43]Ebu [01:13.65]Cehil [01:13.97]gibi. [01:14.15]\n[01:14.65]Wow, [01:15.25]hâlâ [01:15.59]okulda [01:15.93]takılırlar [01:16.55]cici, [01:16.83]cici. [01:17.01]\n[01:17.09]Şimdi [01:17.39]bizim [01:17.65]peşte [01:17.95]isterler [01:18.35]hep [01:18.53]ilgi, [01:18.71]ilgi. [01:18.79]\n[01:18.83]Okuldayım, [01:19.37]arkada [01:19.79]hep [01:19.99]laga [01:20.27]luga [01:20.59]yapıyom. [01:20.99]\n[01:21.06]Nuri [01:21.34]Bey'e [01:21.60]umursamadan [01:22.32]borçlar [01:22.78]yazdırıyom. [01:23.32]\n[01:23.98]Ya, [01:24.32]Esat, [01:25.02]bu [01:25.12]Zeynep [01:25.42]hangi [01:25.68]pis [01:25.84]sapıktan [01:26.28]bahsediyordu? [01:26.86]\n[01:27.54]Sanırım [01:28.00]o [01:28.16]benim, [01:28.48]ha. [01:28.58]\n[01:29.20]Uzak [01:29.60]dur [01:29.78]Deniz'den, [01:30.28]lavuk [01:30.74]benim. [01:30.96]\n[01:31.06]Tabii [01:31.44]olacak, [01:31.98]ben [01:32.18]efarkın [01:32.86]değil [01:33.04]mi? [01:33.12]\n[01:33.48]Senin [01:33.80]hatun [01:34.44]ister [01:34.72]doggy, [01:35.04]doggy, [01:35.34]doggy. [01:35.64]\n[01:35.94]Veririm [01:36.48]ona [01:36.80]kinar [01:37.18]sik [01:37.48]dilimi, [01:37.80]wow. [01:38.06]\n[01:38.98]Standart [01:39.50]biriyim, [01:39.90]satmak [01:40.26]seçimim. [01:40.72]\n[01:40.84]Satarsam [01:41.34]aza [01:41.56]bakmam, [01:42.04]karalık [01:42.66]seçimim. [01:43.10]\n[01:43.32]Benim [01:43.64]para [01:43.94]birimiyim, [01:44.52]sürtüğün [01:45.12]sevgisi. [01:45.56]\n[01:45.82]Para [01:46.08]için [01:46.36]satmam, [01:46.70]yeter [01:47.00]bana [01:47.28]nehir [01:47.60]gibisi. [01:47.94]\n[01:48.20]Madem [01:48.54]seviyon, [01:49.16]niye [01:49.44]saksoladın [01:50.04]nehiri? [01:50.40]\n[01:50.64]Sikmem [01:51.04]orospuyu, [01:51.46]Özegin [01:51.90]eşek [01:52.20]olsa [01:52.50]bile, [01:52.80]wow. [01:53.06]\n[01:53.70]Karanlığın [01:54.36]içindeyim, [01:54.94]Deniz. [01:55.20]\n[01:55.30]Olmak [01:55.72]istediğin [01:56.24]yerdeyim, [01:56.76]nehrin [01:57.10]içindeyim, [01:57.70]wow. [01:57.92]\n[01:58.10]Kaltaklar [01:58.58]sınıfta [01:58.94]bacak [01:59.26]elletiyo. [01:59.72]\n[02:00.02]Sevdiğin [02:00.40]pornstar [02:00.82]kim [02:01.02]diye [02:01.26]soruyo. [02:01.60]\n[02:02.18]Eğer [02:02.42]o [02:02.48]gün [02:02.66]Kıbrıs'a [02:03.06]gitmeseydi... [02:03.74]\n[02:04.72]Kızın [02:05.06]gizli [02:05.40]klasörde [02:06.10]pornosu [02:06.82]var. [02:06.98]\n[02:07.12]Geceleri [02:07.74]üstünde [02:08.14]beyaz [02:08.50]bir [02:08.66]bornozu [02:09.38]var. [02:09.54]\n[02:09.72]Netflix [02:10.26]için [02:10.48]çağırır [02:10.92]beni. [02:11.14]\n[02:11.62]Kız [02:11.84]diyor, [02:12.06]\"Ben [02:12.24]haz [02:12.44]severim, [02:12.84]istersen [02:13.24]dolabımda [02:13.70]bir [02:13.86]DSM [02:14.24]kavunumuz [02:14.92]var.\" [02:15.10]\n[02:15.88]Niye [02:16.14]aşıyorsun [02:16.68]bak? [02:17.40]Ya [02:17.68]kuş [02:18.00]beyinli [02:18.40]misin? [02:18.66]\n[02:20.10]Kızlar [02:20.42]sordu, [02:20.74]\"AKP [02:21.16]mi?\" [02:21.30]\"Evet\" [02:21.58]dedim. [02:21.78]\n[02:21.86]Berfin'i [02:22.32]gördüm [02:22.66]sanki [02:22.98]arka [02:23.24]çerekteyim. [02:23.82]\n[02:23.94]Sanki [02:24.22]yoldaş [02:24.58]gibi [02:24.82]gezdirdim [02:25.44]kaltağı. [02:25.84]\n[02:25.98]Ben [02:26.10]de [02:26.24]kendime [02:26.64]bir [02:26.76]tane [02:26.98]bulmalıyım [02:27.54]dedim. [02:27.76]\n[02:28.22]Bu [02:28.36]kızlar [02:28.68]benim [02:28.96]yarağımda, [02:29.60]yüzleri [02:30.00]beyaz [02:30.24]sanki [02:30.52]V [02:30.66]for [02:30.84]Vendetta. [02:31.34]\n[02:31.50]Okul [02:31.70]dışında [02:32.08]tur [02:32.26]atarım, [02:32.62]bulsam [02:32.94]konuşacağım [02:33.38]onunla [02:33.62]kaltakça. [02:34.22]"}</script>
+<script>
+(function(){
+"use strict";
+// Sayfanın değiştirilmemiş kopyası: indirilen site bundan üretilir.
+const TEMPLATE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+const published = JSON.parse($("site-data").textContent);
+const player = $("player"), edit = $("editAudio");
+
+/* ---------- söz ayrıştırma ---------- */
+const STAMP = /[\[<](\d{1,3}):(\d{2}(?:[.:]\d{1,3})?)[\]>]/g;
+const sec = (m, s) => +m * 60 + parseFloat(s.replace(":", "."));
+const RANGE = /^\[\s*(\d{1,3}):(\d{2}(?:[.:]\d{1,3})?)\s*[-–—]\s*(\d{1,3}):(\d{2}(?:[.:]\d{1,3})?)\s*\]\s*/;
+const clean = s => s.replace(RANGE, "").replace(STAMP, "").replace(/\s+/g, " ").trim();
+const isTag = s => /^\[(ar|ti|al|by|offset|length|re|ve|au):.*\]$/i.test(s);
+
+function parse(text){
+  const out = [];
+  let open = null;                             // zamanı yazılmış, sözü alt satırda olan
+  String(text).split(/\r?\n/).forEach(raw => {
+    const s = raw.trim();
+    if(!s || isTag(s)) return;
+    const r = s.match(RANGE);
+    if(r){
+      const words = s.slice(r[0].length).trim();
+      const line = {t:sec(r[1],r[2]), end:sec(r[3],r[4]), text:words || "♪"};
+      out.push(line); open = words ? null : line;
+      return;
+    }
+    if(open && !s.match(STAMP)){ open.text = s; open = null; return; }
+    open = null;
+    const found = [...s.matchAll(STAMP)];
+    if(!found.length){ out.push({t:null, text:s}); return; }
+    const lead = s.match(/^(?:\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]\s*)+/);
+    const rest = lead ? s.slice(lead[0].length) : s;
+    if(lead && !rest.match(STAMP)){           // normal LRC: tekrar eden nakarat dahil
+      [...lead[0].matchAll(STAMP)].forEach(m => out.push({t:sec(m[1],m[2]), text:rest || "♪"}));
+      return;
+    }
+    const words = []; let end = null;          // kelime zamanlı satır
+    found.forEach((m, i) => {
+      const from = m.index + m[0].length, to = i + 1 < found.length ? found[i+1].index : s.length;
+      const w = s.slice(from, to).trim(), t = sec(m[1], m[2]);
+      if(w) words.push({t, w});
+      else if(i === found.length - 1) end = t;
+    });
+    if(words.length) out.push({t:words[0].t, text:words.map(x => x.w).join(" "), words, end});
+  });
+  return out;
+}
+
+// Zamanı olmayan satırlara komşularından tahmini zaman verir.
+function timeline(text, dur){
+  const L = parse(text); if(!L.length) return L;
+  dur = isFinite(dur) && dur > 0 ? dur : L.length * 4;
+  for(let i = 0; i < L.length; i++){
+    if(L[i].t !== null) continue;
+    let j = i; while(j < L.length && L[j].t === null) j++;
+    const a = i ? L[i-1].t : 0, b = j < L.length ? L[j].t : Math.max(dur, a);
+    const n = j - i, first = i ? 1 : 0;
+    for(let k = 0; k < n; k++) L[i+k].t = a + (b - a) * (k + first) / (n + first);
+  }
+  return L.sort((x, y) => x.t - y.t);
+}
+
+const fmt = s => { s = isFinite(s) && s > 0 ? s : 0; return Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0"); };
+const stamp = t => { const c = Math.round(Math.max(0,t) * 100); return "[" + String(Math.floor(c/6000)).padStart(2,"0") + ":" + ((c % 6000)/100).toFixed(2).padStart(5,"0") + "]"; };
+
+/* ---------- ziyaretçi sitesi ---------- */
+let D = null, lines = [], cur = -2, holdUntil = 0;
+
+function startSite(data, preview){
+  D = data; cur = -2; lines = []; holdUntil = 0;
+  show("studio", false); show("site", true); show("backBtn", preview);
+  $("lyrTitle").textContent = D.title || "Adsız şarkı";
+  $("lyrArtist").textContent = D.artist;
+  document.title = (D.title || "Müzik çalar") + (D.artist ? " · " + D.artist : "");
+  $("cover").textContent = D.cover ? "" : "♪";
+  $("cover").style.backgroundImage = D.cover ? 'url("' + D.cover + '")' : "";
+  player.src = D.song;
+  if("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({
+    title: D.title || "Adsız şarkı", artist: D.artist, artwork: D.cover ? [{src: new URL(D.cover, location.href).href}] : []});
+}
+
+function buildLines(){
+  lines = timeline(D.lyrics, player.duration); cur = -2;
+  const box = $("lyrList"); box.innerHTML = "";
+  if(!lines.length) box.innerHTML = '<div class="line on">Bu şarkıya henüz söz eklenmedi ♪</div>';
+  lines.forEach((l, i) => {
+    const d = document.createElement("div");
+    d.className = "line";
+    const words = l.words ? l.words.map(x => x.w) : l.text.split(" ");
+    l.spans = words.map((w, k) => {
+      const sp = document.createElement("span"); sp.className = "w"; sp.textContent = w;
+      if(k) d.appendChild(document.createTextNode(" "));
+      d.appendChild(sp); return sp;
+    });
+    d.onclick = () => { player.currentTime = Math.max(0, l.t - D.offset); holdUntil = 0; cur = -2; player.play(); };
+    l.el = d; box.appendChild(d);
+  });
+}
+
+function frame(){
+  requestAnimationFrame(frame);
+  if(!D || $("site").classList.contains("hidden")) return;
+  const d = player.duration, now = player.currentTime;
+  const icon = player.paused ? "▶" : "❚❚";
+  if($("pp").textContent !== icon) $("pp").textContent = icon;
+  $("tNow").textContent = fmt(now); $("tEnd").textContent = fmt(d);
+  if(document.activeElement !== $("seek")) $("seek").value = d ? now / d * 1000 : 0;
+  if(!lines.length) return;
+  const t = now + D.offset;
+  let i = -1; while(i + 1 < lines.length && lines[i+1].t <= t) i++;
+  if(i !== cur){
+    const jump = cur === -2; cur = i;
+    lines.forEach((l, k) => { l.el.classList.toggle("on", k === i); l.el.classList.toggle("done", k < i); });
+    if(Date.now() > holdUntil) scrollToLine(jump ? "auto" : "smooth");
+  }
+  const l = lines[i];
+  if(!l) return;
+  if(!l.times) l.times = wordTimes(l, lines[i+1] ? lines[i+1].t : d || l.t + 5);
+  l.spans.forEach((sp, k) => {
+    const [from, to] = l.times[k];
+    sp.classList.toggle("now", t >= from && t < to);
+    sp.classList.toggle("sung", t >= to);
+  });
+}
+// Kelime zamanı verilmemişse satırın süresi hece (sesli harf) sayısına göre bölünür.
+function wordTimes(l, next){
+  if(l.words) return l.words.map((x, k) => [x.t, l.words[k+1] ? l.words[k+1].t : (l.end || Math.min(next, x.t + 1))]);
+  const words = l.text.split(" ");
+  const weight = words.map(w => Math.max(1, (w.match(/[aeıioöuüâîûáéíóú]/gi) || []).length));
+  const total = weight.reduce((a, b) => a + b, 0);
+  const end = l.end || Math.min(next, l.t + total * .45);   // uzun müzik arasına yayılmasın
+  let at = l.t;
+  return weight.map(w => { const from = at; at += (end - l.t) * w / total; return [from, at]; });
+}
+function scrollToLine(behavior){
+  const box = $("lyrScroll"), el = lines[Math.max(0, cur)].el;
+  const y = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  box.scrollTo({top: y - box.clientHeight * .36, behavior});
+}
+["wheel","touchmove"].forEach(e => $("lyrScroll").addEventListener(e, () => holdUntil = Date.now() + 3000, {passive:true}));
+
+const toggle = () => player.paused ? player.play().catch(()=>{}) : player.pause();
+player.addEventListener("loadedmetadata", buildLines);
+$("pp").onclick = toggle;
+addEventListener("keydown", e => {
+  if(e.code === "Space" && !$("site").classList.contains("hidden") && e.target.tagName !== "BUTTON"){ e.preventDefault(); toggle(); }
+});
+$("rew").onclick = () => player.currentTime -= 10;
+$("fwd").onclick = () => player.currentTime += 10;
+$("seek").oninput = () => { if(player.duration) player.currentTime = $("seek").value / 1000 * player.duration; holdUntil = 0; };
+$("seek").onchange = () => $("seek").blur();
+requestAnimationFrame(frame);
+
+if(published){ startSite(published, false); return; }
+
+/* ---------- stüdyo ---------- */
+show("studio", true);
+const F = {title:"fTitle", artist:"fArtist", lyrics:"fLyrics"};
+let song = null, cover = null, songURL = null, coverURL = "";
+
+/* taslak otomatik kaydedilir (tarayıcı izin verirse) */
+function db(mode, fn){
+  return new Promise(res => {
+    try{
+      const open = indexedDB.open("studyo", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("s");
+      open.onerror = () => res();
+      open.onsuccess = () => { const q = fn(open.result.transaction("s", mode).objectStore("s")); q.onsuccess = () => res(q.result); q.onerror = () => res(); };
+    }catch(e){ res(); }
+  });
+}
+let saveTimer;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const data = {song, cover, offset:$("fOffset").value};
+    for(const k in F) data[k] = $(F[k]).value;
+    db("readwrite", s => s.put(data, "draft"));
+  }, 400);
+}
+function refresh(){
+  $("offVal").textContent = (+$("fOffset").value).toFixed(1);
+  $("songInfo").textContent = song ? song.name + " (" + (song.size/1048576).toFixed(1) + " MB)" : "Henüz şarkı seçilmedi.";
+  $("coverInfo").textContent = cover ? "✓ Kapak eklendi." : "";
+  const L = parse($("fLyrics").value), n = L.filter(l => l.t !== null).length;
+  $("lrcInfo").textContent = !L.length ? "" : n === L.length ? "✓ " + n + " satırın hepsi zamanlı." : "⚠ " + (L.length - n) + " satır zamansız; onların zamanı tahmin edilir. Senkronlamayı dene.";
+}
+function setSong(file){
+  song = file;
+  if(songURL) URL.revokeObjectURL(songURL);
+  songURL = URL.createObjectURL(file); edit.src = songURL;
+}
+$("fSong").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  setSong(f);
+  if(!$("fTitle").value) $("fTitle").value = f.name.replace(/\.[^.]+$/, "");
+  refresh(); save();
+};
+$("fLrc").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  $("fLyrics").value = await f.text(); refresh(); save(); e.target.value = "";
+};
+function shrink(file){
+  return new Promise((res, rej) => {
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => {
+      const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = im.width * k; c.height = im.height * k;
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); c.toBlob(res, "image/jpeg", .86);
+    };
+    im.onerror = rej; im.src = u;
+  });
+}
+$("fCover").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ cover = await shrink(f); }catch(_){ alert(f.name + " açılamadı."); }
+  refresh(); save();
+};
+$("studio").addEventListener("input", () => { refresh(); save(); });
+
+/* ---------- dokunarak senkron ---------- */
+let units = [], times = [], src = [], raw = [], rate = 1;
+function startTap(words){
+  if(!song) return alert("Önce bir şarkı seç.");
+  raw = String($("fLyrics").value).split(/\r?\n/).map(s => s.trim()).filter(s => s && !isTag(s) && clean(s) && clean(s) !== "♪");
+  src = raw.map(clean);
+  if(!src.length) return alert("Önce şarkı sözlerini yapıştır.");
+  units = [];
+  src.forEach((s, line) => (words ? s.split(" ") : [s]).forEach(w => units.push({line, w})));
+  // baştan itibaren daha önce dokunularak zamanlanmış satırlar
+  const done = [];
+  for(let i = 0; i < raw.length && !RANGE.test(raw[i]); i++){
+    const found = [...raw[i].matchAll(STAMP)];
+    if(found.length !== (words ? src[i].split(" ").length : 1)) break;
+    found.forEach(m => done.push(sec(m[1], m[2])));
+  }
+  const resume = done.length > 0 && confirm("Daha önce senkronladığın kısımdan devam edilsin mi? (İptal: baştan başla)");
+  times = resume ? done : []; rate = 1; edit.pause(); edit.currentTime = resume ? Math.max(0, done[done.length-1] - 2) : 0; edit.playbackRate = 1;
+  $("tapSlow").textContent = "Hız 1x";
+  $("tapHelp").textContent = "Başlat'a bas. Her " + (words ? "kelime" : "satır") + " söylenmeye başladığı anda DOKUN'a (veya boşluk tuşuna) bas.";
+  show("tap", true); drawTap();
+}
+function drawTap(){
+  const n = times.length, line = n < units.length ? units[n].line : src.length;
+  $("tapCount").textContent = n + " / " + units.length;
+  $("tapPrev").textContent = src[line-1] || "";
+  $("tapNext").textContent = src[line+1] || "";
+  const box = $("tapNow"); box.innerHTML = "";
+  if(line >= src.length){ box.textContent = "Bitti! Kaydet'e bas 🎉"; return; }
+  units.forEach((u, i) => {
+    if(u.line !== line) return;
+    const s = document.createElement("span"); s.textContent = u.w + " ";
+    s.className = i < n ? "done" : i === n ? "next" : "";
+    box.appendChild(s);
+  });
+}
+function tap(){
+  if(edit.paused || times.length >= units.length) return;
+  times.push(Math.max(times[times.length-1] || 0, edit.currentTime - .08 * rate)); // tepki süresi payı
+  drawTap();
+}
+function endTap(keep){
+  edit.pause(); edit.playbackRate = 1; show("tap", false);
+  if(!keep || !times.length) return;
+  let k = 0;
+  $("fLyrics").value = src.map((s, line) => {
+    const parts = [];
+    for(; k < units.length && units[k].line === line; k++) parts.push((k < times.length ? stamp(times[k]) : "") + units[k].w);
+    return k <= times.length ? parts.join(" ") : raw[line];   // yarıda kalan satır eski haliyle kalır
+  }).join("\n");
+  $("fOffset").value = 0; refresh(); save();
+}
+$("syncLine").onclick = () => startTap(false);
+$("syncWord").onclick = () => startTap(true);
+$("tapBtn").addEventListener("pointerdown", e => { e.preventDefault(); tap(); });
+addEventListener("keydown", e => {
+  if($("tap").classList.contains("hidden") || e.code !== "Space") return;
+  e.preventDefault(); if(!e.repeat) tap();
+});
+addEventListener("keyup", e => { if(!$("tap").classList.contains("hidden") && e.code === "Space") e.preventDefault(); });
+$("tapPlay").onclick = () => edit.paused ? edit.play() : edit.pause();
+edit.onplay = () => $("tapPlay").textContent = "❚❚ Duraklat";
+edit.onpause = () => $("tapPlay").textContent = "▶ Başlat";
+$("tapUndo").onclick = () => { if(!times.length) return; const t = times.pop(); edit.currentTime = Math.max(0, t - 2); drawTap(); };
+$("tapSlow").onclick = () => { rate = rate === 1 ? .75 : rate === .75 ? .5 : 1; edit.playbackRate = rate; $("tapSlow").textContent = "Hız " + rate + "x"; };
+$("tapSave").onclick = () => endTap(true);
+$("tapCancel").onclick = () => endTap(false);
+
+/* ---------- önizleme ve indirme ---------- */
+function collect(songPath, coverPath){
+  const d = {song:songPath, cover:coverPath, offset:+$("fOffset").value};
+  for(const k in F) d[k] = $(F[k]).value.trim();
+  return d;
+}
+$("previewBtn").onclick = () => {
+  if(!song) return alert("Önce bir şarkı seç.");
+  edit.pause(); if(coverURL) URL.revokeObjectURL(coverURL);
+  coverURL = cover ? URL.createObjectURL(cover) : "";
+  startSite(collect(songURL, coverURL), true);
+};
+$("backBtn").onclick = () => { player.pause(); show("site", false); show("studio", true); };
+
+const CRC = Array.from({length:256}, (_, n) => { for(let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+async function zip(files){            // sıkıştırmasız (store) zip
+  const parts = [], dir = []; let off = 0;
+  const rec = a => { const size = a.reduce((s, x) => s + x[1], 0), v = new DataView(new ArrayBuffer(size)); let p = 0;
+    a.forEach(([val, n]) => { n === 2 ? v.setUint16(p, val, true) : v.setUint32(p, val, true); p += n; }); return new Uint8Array(v.buffer); };
+  for(const [name, blob] of files){
+    const data = new Uint8Array(await blob.arrayBuffer()), nm = new TextEncoder().encode(name);
+    let c = 0xffffffff; for(let i = 0; i < data.length; i++) c = CRC[(c ^ data[i]) & 255] ^ (c >>> 8); c = (c ^ 0xffffffff) >>> 0;
+    const common = [[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[c,4],[data.length,4],[data.length,4],[nm.length,2],[0,2]];
+    parts.push(rec([[0x04034b50,4], ...common]), nm, data);
+    dir.push(rec([[0x02014b50,4],[20,2], ...common, [0,2],[0,2],[0,2],[0,4],[off,4]]), nm);
+    off += 30 + nm.length + data.length;
+  }
+  const dsize = dir.reduce((s, x) => s + x.length, 0);
+  return new Blob([...parts, ...dir, rec([[0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[dsize,4],[off,4],[0,2]])], {type:"application/zip"});
+}
+$("exportBtn").onclick = async () => {
+  if(!song) return alert("Önce bir şarkı seç.");
+  const ext = (song.name.match(/\.(mp3|m4a|wav|ogg|aac|flac)$/i) || [".mp3"])[0].toLowerCase();
+  const json = JSON.stringify(collect("song" + ext, cover ? "cover.jpg" : "")).replace(/</g, "\\u003c");
+  const html = TEMPLATE.replace(/(<script type="application\/json" id="site-data">)null(<\/script>)/, (_, a, b) => a + json + b);
+  const out = await zip([["index.html", new Blob([html])], ["song" + ext, song], [".nojekyll", new Blob([])], ...(cover ? [["cover.jpg", cover]] : [])]);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(out); a.download = "muzik-sitesi.zip"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
+db("readonly", s => s.get("draft")).then(d => {
+  if(d){
+    for(const k in F) if(d[k] !== undefined) $(F[k]).value = d[k];
+    $("fOffset").value = d.offset; cover = d.cover || null;
+    if(d.song) setSong(d.song);
+  }
+  refresh();
+});
+})();
+</script>
+</body>
+</html>
